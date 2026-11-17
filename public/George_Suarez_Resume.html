@@ -76,6 +76,9 @@
       strong {
         color: #111;
       }
+      em {
+        color: #444;
+      }
       hr {
         border: 0;
         border-top: 0.8pt solid #0d2b57;
@@ -85,130 +88,107 @@
   </head>
   <body class="resume">
     <h1>George Suarez</h1>
-    <h2>Software Engineer | Web, Mobile &amp; Cloud</h2>
     <p>
       Ventura, CA | <a href="tel:+19092755199">909-275-5199</a> |
       <a href="mailto:georgesuarezdev@gmail.com">georgesuarezdev@gmail.com</a><br />
       <a href="https://georgejsuarez.com">georgejsuarez.com</a> |
-      <a href="https://linkedin.com/in/george-suarez">linkedin.com/in/george-suarez</a> |
-      <a href="https://github.com/georgesuarez">github.com/georgesuarez</a>
+      <a href="https://www.linkedin.com/in/george-suarez/">linkedin.com/in/george-suarez</a> |
+      <a href="https://github.com/GeorgeSuarez">github.com/GeorgeSuarez</a>
     </p>
-    <h2>Summary</h2>
     <p>
-      Software engineer with 2+ years of professional iOS product engineering and a portfolio
-      spanning accessible web apps, mobile products, developer tooling, and cloud services. Builds
-      with TypeScript/React and Swift, with hands-on work in .NET, GIS, serverless APIs, and
-      offline-first data sync. B.S. Computer Science.
+      Software engineer with 2.5 years of professional iOS engineering experience in Swift and a
+      full-stack portfolio built across TypeScript, React, React Native, Effect, and C#/.NET.
+      Experienced in shipping type-safe web and mobile applications, serverless Cloudflare Workers
+      APIs, geospatial map interfaces, and containerized SQL Server backends.
     </p>
-    <h2>Skills</h2>
+    <h2>Technologies and Languages</h2>
     <ul>
+      <li><strong>Languages:</strong> TypeScript, JavaScript, C#, Swift, C++, SQL, HTML, CSS</li>
       <li>
-        <strong>Languages:</strong> TypeScript, JavaScript, C#, Python, Swift, Rust, Lua, C/C++, SQL
+        <strong>Frontend &amp; Mobile:</strong> React, React Native, Expo, SwiftUI, Tailwind CSS
       </li>
       <li>
-        <strong>Web &amp; mobile:</strong> React 19, React Native, Expo, Next.js, SwiftUI, UIKit,
-        Redux Toolkit/RTK Query, HTML, CSS, Tailwind
+        <strong>Backend &amp; Data:</strong> ASP.NET Core (.NET), Entity Framework Core, Node.js,
+        Effect, REST APIs, Cloudflare Workers, D1, SQL Server, Supabase (PostgreSQL), SQLite,
+        Docker, Nginx
       </li>
       <li>
-        <strong>Services, data &amp; GIS:</strong> .NET 10/ASP.NET Core, Node.js, Effect, REST APIs,
-        Cloudflare Workers, SQL Server, Supabase/PostgreSQL, SQLite/D1, Firebase, Docker, Nginx,
-        ArcGIS Maps SDK, Calcite, Leaflet
-      </li>
-      <li>
-        <strong>Testing &amp; delivery:</strong> Jest, Vitest, Playwright, React Testing Library,
-        axe/WCAG, Git/GitHub Actions, CI/CD, Agile, technical documentation
+        <strong>Geospatial &amp; Testing:</strong> ArcGIS Maps SDK for JavaScript, Leaflet, Vitest,
+        Jest, Playwright, React Testing Library, axe (WCAG), Git, GitHub Actions
       </li>
     </ul>
     <h2>Projects</h2>
-    <h3>
-      <a href="https://github.com/GeorgeSuarez/arcgis-vigil">Vigil</a> |
-      <a href="https://vigil.georgesuarezdev.workers.dev">Live demo</a> | React 19, TypeScript,
-      ArcGIS Maps SDK, Calcite | 2026
-    </h3>
     <ul>
       <li>
-        Built and deployed an accessible hazard-monitoring map combining live USGS, cyclone, NASA
-        EONET, and ISS feeds; added time-filtered layers, shareable map state, and natural-language
-        map commands.
+        <strong><a href="https://github.com/GeorgeSuarez/Rarify">Rarify</a></strong> |
+        <strong><a href="https://rarify.georgejsuarez.com">Live demo</a></strong> —
+        <strong>React, TypeScript, Effect, Cloudflare Workers, D1, Tailwind CSS.</strong> Deployed a
+        Steam achievement dashboard with Steam OpenID authentication, schema-validated Effect
+        HttpApi endpoints on Cloudflare Workers, and D1 persistence via Effect SQL, caching per-game
+        achievement data and daily progress snapshots while bounding enrichment calls within Worker
+        subrequest limits.
+      </li>
+      <li>
+        <strong><a href="https://github.com/GeorgeSuarez/Subby">Subby</a></strong> —
+        <strong>React Native, Expo, TypeScript, Supabase, PostgreSQL, SQLite, Jest.</strong>
+        Developed an offline-first cross-platform subscription tracker using native tab navigation,
+        Zustand selectors, FlashList virtualization, and Supabase Auth with row-level security,
+        backed by a FIFO SQLite write queue that replays offline mutations on reconnect and Jest
+        unit and integration tests in GitHub Actions CI.
+      </li>
+      <li>
+        <strong><a href="https://github.com/GeorgeSuarez/Vigil">Vigil</a></strong> |
+        <strong><a href="https://vigil.georgesuarezdev.workers.dev">Live demo</a></strong> —
+        <strong
+          >React, TypeScript, ArcGIS Maps SDK for JavaScript, Calcite, Vitest, Playwright.</strong
+        >
+        Built a live natural-hazard tracking map on modern ArcGIS map components uniting real-time
+        USGS earthquake, NHC/GDACS storm, NASA EONET, and ISS feeds with a time slider, shareable
+        deep links, and natural-language map commands; verified with Vitest/React Testing Library
+        tests and dual-viewport Playwright + axe WCAG accessibility audits.
+      </li>
+      <li>
+        <strong><a href="https://github.com/GeorgeSuarez/ReFactor">ReFactor</a></strong> —
+        <strong
+          >C#, ASP.NET Core, Entity Framework Core, SQL Server, React, TypeScript, Redux Toolkit,
+          Stripe, Docker.</strong
+        >
+        Engineered a full-stack storefront across database, API, and client tiers featuring catalog
+        search and filtering, coupon calculation, stepped Stripe checkout, order history, and
+        role-gated admin inventory on ASP.NET Core Identity, containerized with Docker Compose
+        behind Nginx.
       </li>
     </ul>
-    <h3>
-      <a href="https://github.com/GeorgeSuarez/arcgis-migrate">ArcGIS Migrate</a> | TypeScript,
-      Node.js, ts-morph | 2026
-    </h3>
+    <h2>Work Experience</h2>
+    <h3>Software Engineer, iOS — Optimal State, LLC | Sep 2019 – Jan 2022</h3>
+    <p class="entry-note"><em>iOS Mobile Application · San Bernardino, CA (Remote)</em></p>
     <ul>
       <li>
-        Engineered an AST-based CLI to audit ArcGIS SDK apps for widget-era migration risks; emits
-        source-linked Markdown/JSON findings with CI severity gates and was validated on a 53-file
-        app.
+        Designed and developed a production iOS application in Swift enabling users to track
+        habitual mental and emotional states, structuring the codebase with MVC and MVVM patterns
+        for long-term maintainability.
+      </li>
+      <li>
+        Partnered directly with clients and stakeholders to translate product requirements into
+        features, triaging user-reported issues and shipping usability and performance enhancements
+        across releases.
       </li>
     </ul>
-    <h3>
-      <a href="https://github.com/GeorgeSuarez/ReFactor">ReFactor</a> | React 19, TypeScript, .NET
-      10, EF Core, SQL Server, Stripe | 2026
-    </h3>
+    <h3>Fulfillment Center Associate — Amazon | May 2022 – Dec 2025</h3>
+    <p class="entry-note"><em>Fulfillment Operations · Bloomington, CA</em></p>
     <ul>
       <li>
-        Built a full-stack storefront with catalog search and filters, cart and coupons,
-        authenticated Stripe checkout, order history, and admin inventory; packaged the API and SPA
-        in Docker behind Nginx.
-      </li>
-    </ul>
-    <h3>
-      <a href="https://github.com/GeorgeSuarez/Subby">Subby</a> | React Native, Expo, TypeScript,
-      Supabase, SQLite | 2026
-    </h3>
-    <ul>
-      <li>
-        Built a cross-platform subscription tracker with Supabase account sync and an offline-first
-        SQLite cache/write queue; added 117 Jest tests and GitHub Actions typecheck/test CI.
-      </li>
-    </ul>
-    <h3>
-      <a href="https://github.com/GeorgeSuarez/Rarify">Rarify</a> | React 19, TypeScript, Effect,
-      Cloudflare Workers, D1 | 2026
-    </h3>
-    <ul>
-      <li>
-        Deployed a Steam achievement dashboard with Steam OpenID sign-in, schema-validated Worker
-        APIs, cached Steam data, and daily snapshots for progress trends.
-      </li>
-    </ul>
-    <p>
-      <strong>Additional projects:</strong>
-      <a href="https://github.com/GeorgeSuarez/TrailFinder">TrailFinder</a> (Effect API,
-      React/Leaflet trail search);
-      <a href="https://github.com/GeorgeSuarez/LFGuild">LFGuild</a> (SwiftUI/Firebase guild matching
-      and real-time chat);
-      <a href="https://github.com/GeorgeSuarez/TrickOrRoute">TrickOrRoute</a> (Lua addon with
-      shortest-path routing across ~281 stops);
-      <a href="https://github.com/GeorgeSuarez/RustyVault">Rusty Vault</a> (Rust credential manager
-      using AES-256-GCM and Argon2id).
-    </p>
-    <h2>Experience</h2>
-    <h3>Optimal State | Software Engineer, iOS | November 2019 - January 2022</h3>
-    <ul>
-      <li>
-        Designed and delivered a Swift iOS app for tracking habitual mental and emotional states,
-        structuring the codebase with MVC/MVVM patterns and documenting its architecture.
-      </li>
-      <li>
-        Delivered features from requirements through implementation, testing, debugging, and release
-        in an Agile workflow, triaging issues with stakeholders and the wider team.
-      </li>
-    </ul>
-    <h3>Amazon.com | Fulfillment Associate | May 2022 - December 2025</h3>
-    <ul>
-      <li>
-        Investigated inventory discrepancies in a high-volume, deadline-driven environment,
-        contributing to a 20% reduction in shrinkage and coordinating with supervisors to keep
-        fulfillment on schedule.
+        Acted as process subject-matter expert (SME) and monitored workflow metrics across
+        proprietary warehouse systems, resolving cross-departmental escalations and inspecting
+        inventory to help drive a 20% reduction in shrinkage.
       </li>
     </ul>
     <h2>Education</h2>
-    <p>
-      <strong>Bachelor of Science (B.S.), Computer Science</strong> | California State University,
-      San Bernardino | December 2019
-    </p>
+    <ul>
+      <li>
+        <strong>B.S. Computer Science,</strong> California State University, San Bernardino —
+        <strong>Dec 2019</strong>
+      </li>
+    </ul>
   </body>
 </html>

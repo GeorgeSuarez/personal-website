@@ -1,36 +1,29 @@
 George Suarez
-Software Engineer | Web, Mobile & Cloud
 Ventura, CA | 909-275-5199 | georgesuarezdev@gmail.com
-georgejsuarez.com | linkedin.com/in/george-suarez | github.com/georgesuarez
+georgejsuarez.com | linkedin.com/in/george-suarez | github.com/GeorgeSuarez
 
-SUMMARY
-Software engineer with 2+ years of professional iOS product engineering and a portfolio spanning accessible web apps, mobile products, developer tooling, and cloud services. Builds with TypeScript/React and Swift, with hands-on work in .NET, GIS, serverless APIs, and offline-first data sync. B.S. Computer Science.
+Software engineer with 2.5 years of professional iOS engineering experience in Swift and a full-stack portfolio built across TypeScript, React, React Native, Effect, and C#/.NET. Experienced in shipping type-safe web and mobile applications, serverless Cloudflare Workers APIs, geospatial map interfaces, and containerized SQL Server backends.
 
-SKILLS
-Languages: TypeScript, JavaScript, C#, Python, Swift, Rust, Lua, C/C++, SQL
-Web & mobile: React 19, React Native, Expo, Next.js, SwiftUI, UIKit, Redux Toolkit/RTK Query, HTML, CSS, Tailwind
-Services, data & GIS: .NET 10/ASP.NET Core, Node.js, Effect, REST APIs, Cloudflare Workers, SQL Server, Supabase/PostgreSQL, SQLite/D1, Firebase, Docker, Nginx, ArcGIS Maps SDK, Calcite, Leaflet
-Testing & delivery: Jest, Vitest, Playwright, React Testing Library, axe/WCAG, Git/GitHub Actions, CI/CD, Agile, technical documentation
+TECHNOLOGIES AND LANGUAGES
+- Languages: TypeScript, JavaScript, C#, Swift, C++, SQL, HTML, CSS
+- Frontend & Mobile: React, React Native, Expo, SwiftUI, Tailwind CSS
+- Backend & Data: ASP.NET Core (.NET), Entity Framework Core, Node.js, Effect, REST APIs, Cloudflare Workers, D1, SQL Server, Supabase (PostgreSQL), SQLite, Docker, Nginx
+- Geospatial & Testing: ArcGIS Maps SDK for JavaScript, Leaflet, Vitest, Jest, Playwright, React Testing Library, axe (WCAG), Git, GitHub Actions
 
 PROJECTS
-Vigil | Live demo | React 19, TypeScript, ArcGIS Maps SDK, Calcite | 2026
-- Built and deployed an accessible hazard-monitoring map combining live USGS, cyclone, NASA EONET, and ISS feeds; added time-filtered layers, shareable map state, and natural-language map commands.
-ArcGIS Migrate | TypeScript, Node.js, ts-morph | 2026
-- Engineered an AST-based CLI to audit ArcGIS SDK apps for widget-era migration risks; emits source-linked Markdown/JSON findings with CI severity gates and was validated on a 53-file app.
-ReFactor | React 19, TypeScript, .NET 10, EF Core, SQL Server, Stripe | 2026
-- Built a full-stack storefront with catalog search and filters, cart and coupons, authenticated Stripe checkout, order history, and admin inventory; packaged the API and SPA in Docker behind Nginx.
-Subby | React Native, Expo, TypeScript, Supabase, SQLite | 2026
-- Built a cross-platform subscription tracker with Supabase account sync and an offline-first SQLite cache/write queue; added 117 Jest tests and GitHub Actions typecheck/test CI.
-Rarify | React 19, TypeScript, Effect, Cloudflare Workers, D1 | 2026
-- Deployed a Steam achievement dashboard with Steam OpenID sign-in, schema-validated Worker APIs, cached Steam data, and daily snapshots for progress trends.
-Additional projects: TrailFinder (Effect API, React/Leaflet trail search); LFGuild (SwiftUI/Firebase guild matching and real-time chat); TrickOrRoute (Lua addon with shortest-path routing across ~281 stops); Rusty Vault (Rust credential manager using AES-256-GCM and Argon2id).
+- Rarify | Live demo — React, TypeScript, Effect, Cloudflare Workers, D1, Tailwind CSS. Deployed a Steam achievement dashboard with Steam OpenID authentication, schema-validated Effect HttpApi endpoints on Cloudflare Workers, and D1 persistence via Effect SQL, caching per-game achievement data and daily progress snapshots while bounding enrichment calls within Worker subrequest limits.
+- Subby — React Native, Expo, TypeScript, Supabase, PostgreSQL, SQLite, Jest. Developed an offline-first cross-platform subscription tracker using native tab navigation, Zustand selectors, FlashList virtualization, and Supabase Auth with row-level security, backed by a FIFO SQLite write queue that replays offline mutations on reconnect and Jest unit and integration tests in GitHub Actions CI.
+- Vigil | Live demo — React, TypeScript, ArcGIS Maps SDK for JavaScript, Calcite, Vitest, Playwright. Built a live natural-hazard tracking map on modern ArcGIS map components uniting real-time USGS earthquake, NHC/GDACS storm, NASA EONET, and ISS feeds with a time slider, shareable deep links, and natural-language map commands; verified with Vitest/React Testing Library tests and dual-viewport Playwright + axe WCAG accessibility audits.
+- ReFactor — C#, ASP.NET Core, Entity Framework Core, SQL Server, React, TypeScript, Redux Toolkit, Stripe, Docker. Engineered a full-stack storefront across database, API, and client tiers featuring catalog search and filtering, coupon calculation, stepped Stripe checkout, order history, and role-gated admin inventory on ASP.NET Core Identity, containerized with Docker Compose behind Nginx.
 
-EXPERIENCE
-Optimal State | Software Engineer, iOS | November 2019 - January 2022
-- Designed and delivered a Swift iOS app for tracking habitual mental and emotional states, structuring the codebase with MVC/MVVM patterns and documenting its architecture.
-- Delivered features from requirements through implementation, testing, debugging, and release in an Agile workflow, triaging issues with stakeholders and the wider team.
-Amazon.com | Fulfillment Associate | May 2022 - December 2025
-- Investigated inventory discrepancies in a high-volume, deadline-driven environment, contributing to a 20% reduction in shrinkage and coordinating with supervisors to keep fulfillment on schedule.
+WORK EXPERIENCE
+Software Engineer, iOS — Optimal State, LLC | Sep 2019 – Jan 2022
+iOS Mobile Application · San Bernardino, CA (Remote)
+- Designed and developed a production iOS application in Swift enabling users to track habitual mental and emotional states, structuring the codebase with MVC and MVVM patterns for long-term maintainability.
+- Partnered directly with clients and stakeholders to translate product requirements into features, triaging user-reported issues and shipping usability and performance enhancements across releases.
+Fulfillment Center Associate — Amazon | May 2022 – Dec 2025
+Fulfillment Operations · Bloomington, CA
+- Acted as process subject-matter expert (SME) and monitored workflow metrics across proprietary warehouse systems, resolving cross-departmental escalations and inspecting inventory to help drive a 20% reduction in shrinkage.
 
 EDUCATION
-Bachelor of Science (B.S.), Computer Science | California State University, San Bernardino | December 2019
+- B.S. Computer Science, California State University, San Bernardino — Dec 2019

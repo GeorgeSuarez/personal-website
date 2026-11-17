@@ -1,9 +1,13 @@
 /**
  * Regenerates the TXT, Markdown, HTML, and PDF resume variants from the DOCX source of truth.
  *
- * The DOCX at public/George_Suarez_Resume.docx is canonical. It uses the resume's visible
- * sections (Summary, Skills, Projects, Experience, Education); run `npm run generate:resume`
- * after replacing it and `npm run generate:resume:check` to validate the derived files.
+ * The DOCX at public/George_Suarez_Resume.docx is canonical, and it is read as a whole
+ * document rather than against a fixed template: a header table (or the paragraphs above the
+ * first section) supplies the name and contact lines, and each known section heading opens a
+ * section whose paragraphs become entries, notes, and bullets. Bold and italic runs become
+ * emphasis, so a resume exported from Google Docs renders faithfully; run
+ * `npm run generate:resume` after replacing it and `npm run generate:resume:check` to validate
+ * the derived files.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -26,40 +30,79 @@ const pdfSignature = "%PDF-";
 
 const pdfHeaderByteLength = 8;
 
+/**
+ * Section headings the resume may use, uppercase. A paragraph with one of these names opens a
+ * new section; every other paragraph stays inside the section it appears in.
+ */
+const resumeSectionHeadings: ReadonlySet<string> = new Set([
+  "SUMMARY",
+  "SKILLS",
+  "TECHNICAL SKILLS",
+  "TECHNOLOGIES AND LANGUAGES",
+  "PROJECTS",
+  "EXPERIENCE",
+  "WORK EXPERIENCE",
+  "PROFESSIONAL EXPERIENCE",
+  "EDUCATION",
+]);
+
 type ContactPart = {
   readonly text: string;
   readonly href: string | null;
 };
 
-type SkillGroup = {
-  readonly label: string;
-  readonly value: string;
-};
-
 type ResumeEntry = {
   readonly heading: string;
+  readonly notes: ReadonlyArray<string>;
   readonly bullets: ReadonlyArray<string>;
 };
 
-type ResumeData = {
+type ResumeSection = {
+  readonly title: string;
+  readonly entries: ReadonlyArray<ResumeEntry>;
+};
+
+type ResumeDocument = {
   readonly name: string;
   readonly headline: string;
   readonly contactLines: ReadonlyArray<ReadonlyArray<ContactPart>>;
-  readonly summary: string;
-  readonly skills: ReadonlyArray<SkillGroup>;
-  readonly projects: ReadonlyArray<ResumeEntry>;
-  readonly additionalProjects: string;
-  readonly experience: ReadonlyArray<ResumeEntry>;
-  readonly education: string;
+  readonly sections: ReadonlyArray<ResumeSection>;
 };
 
-type ResumeSections = {
-  readonly header: string[];
-  readonly summary: string[];
-  readonly skills: string[];
-  readonly projects: string[];
-  readonly experience: string[];
-  readonly education: string[];
+type ResumeHeader = {
+  readonly name: string;
+  readonly headline: string;
+  readonly contactLineTexts: ReadonlyArray<string>;
+};
+
+type ResumeLine = {
+  /** Inline text, with `**bold**`, `*italic*`, and `[label](href)` markup kept intact. */
+  readonly text: string;
+  readonly isBullet: boolean;
+  readonly isItalic: boolean;
+};
+
+type ResumeSectionLines = {
+  readonly title: string;
+  readonly lines: ReadonlyArray<ResumeLine>;
+};
+
+type ResumeBodySplit = {
+  readonly leadingLines: ResumeLine[];
+  readonly groups: ResumeSectionLines[];
+};
+
+type InlineSegment = {
+  readonly text: string;
+  readonly bold: boolean;
+  readonly italic: boolean;
+  readonly href: string | null;
+};
+
+type MutableResumeEntry = {
+  heading: string;
+  notes: string[];
+  bullets: string[];
 };
 
 type RenderedResumeFile = {
@@ -70,16 +113,31 @@ type RenderedResumeFile = {
 
 const paragraphPattern = /<w:p(?:\s[^>]*)?>([\s\S]*?)<\/w:p>/g;
 
-const inlineTokenPattern =
-  /<w:hyperlink\b([^>]*)>([\s\S]*?)<\/w:hyperlink>|<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>|<w:tab\s*\/>|<w:br\s*\/>/g;
+/** Hyperlinks, runs, and breaks inside one paragraph; hyperlinks are consumed as a unit. */
+const inlineBlockPattern =
+  /<w:hyperlink\b([^>]*)>([\s\S]*?)<\/w:hyperlink>|<w:r(?:\s[^>]*)?>([\s\S]*?)<\/w:r>|<w:tab\s*\/>|<w:br\s*\/>/g;
 
-const hyperlinkTextPattern = /<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g;
+/** A Word run toggle such as `<w:b/>`; `<w:b w:val="0"/>` switches it off. */
+const runTogglePatterns = {
+  bold: /<w:b(?:\s[^>]*)?\/?>/,
+  italic: /<w:i(?:\s[^>]*)?\/?>/,
+} as const;
+
+const runTextPattern = /<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>|<w:tab\s*\/>|<w:br\s*\/>/g;
+
+/** A Word run toggle such as `<w:b/>`; `<w:b w:val="0"/>` switches it off. */
+const headerTablePattern = /<w:tbl(?:\s[^>]*)?>[\s\S]*?<\/w:tbl>/;
 
 const relationshipPattern = /<Relationship\b([^>]*)\/>/g;
+
+const bulletPattern = /<w:numPr(?:\s|>)/;
 
 const phonePattern = /^[\d\s\-()+]+$/;
 
 const markdownLinkPattern = /\[([^\]]+)\]\(([^)]+)\)/g;
+
+const inlineMarkupPattern =
+  /\[([^\]]+)\]\(([^)]+)\)|\*\*\*([^*]+)\*\*\*|\*\*([^*]+)\*\*|\*([^*]+)\*/;
 
 /** Reads external links from the DOCX relationships so resume links survive format conversion. */
 function readResumeHyperlinkTargets(relationshipsXml: string): Map<string, string> {
@@ -105,50 +163,6 @@ function readResumeHyperlinkTargets(relationshipsXml: string): Map<string, strin
   return targets;
 }
 
-/** Reads DOCX paragraphs, preserving line breaks, hyperlinks, and unordered-list bullets. */
-function readResumeDocxParagraphs(
-  documentXml: string,
-  hyperlinkTargets: ReadonlyMap<string, string>,
-): string[] {
-  const paragraphs: string[] = [];
-
-  for (const paragraphMatch of documentXml.matchAll(paragraphPattern)) {
-    const paragraphXml = paragraphMatch[1] ?? "";
-    const isBullet = /<w:numPr(?:\s|>)/.test(paragraphXml);
-    let paragraphText = "";
-
-    for (const tokenMatch of paragraphXml.matchAll(inlineTokenPattern)) {
-      const [, hyperlinkAttributes, hyperlinkXml, textContent] = tokenMatch;
-
-      if (hyperlinkAttributes !== undefined) {
-        const relationshipId = /\br:id="([^"]+)"/.exec(hyperlinkAttributes)?.[1];
-
-        const linkLabel = Array.from(hyperlinkXml.matchAll(hyperlinkTextPattern), (match) =>
-          decodeXmlEntities(match[1] ?? ""),
-        ).join("");
-
-        const target = relationshipId ? hyperlinkTargets.get(relationshipId) : undefined;
-
-        paragraphText += target ? `[${linkLabel}](${target})` : linkLabel;
-      } else if (textContent !== undefined) {
-        paragraphText += decodeXmlEntities(textContent);
-      } else if (tokenMatch[0].startsWith("<w:tab")) {
-        paragraphText += "\t";
-      } else if (tokenMatch[0].startsWith("<w:br")) {
-        paragraphText += "\n";
-      }
-    }
-
-    for (const line of paragraphText.split("\n")) {
-      const trimmedLine = line.trim();
-
-      if (trimmedLine) paragraphs.push(isBullet ? `- ${trimmedLine}` : trimmedLine);
-    }
-  }
-
-  return paragraphs;
-}
-
 function decodeXmlEntities(value: string): string {
   return value
     .replaceAll(/&#(\d+);/g, (_match: string, code: string) => String.fromCodePoint(Number(code)))
@@ -162,62 +176,292 @@ function decodeXmlEntities(value: string): string {
     .replaceAll("&amp;", "&");
 }
 
-/** Splits the source document into its resume sections, accepting standard legacy headings too. */
-function splitResumeSections(paragraphs: ReadonlyArray<string>): ResumeSections {
-  const sections: ResumeSections = {
-    header: [],
-    summary: [],
-    skills: [],
-    projects: [],
-    experience: [],
-    education: [],
-  };
+/** Reads one run's text, keeping tabs and line breaks as `\t` and `\n`. */
+function readRunText(runXml: string): string {
+  let text = "";
 
-  let currentSection = sections.header;
-
-  for (const paragraph of paragraphs) {
-    switch (paragraph.toUpperCase()) {
-      case "SUMMARY":
-        currentSection = sections.summary;
-        break;
-      case "SKILLS":
-      case "TECHNICAL SKILLS":
-        currentSection = sections.skills;
-        break;
-      case "PROJECTS":
-        currentSection = sections.projects;
-        break;
-      case "EXPERIENCE":
-      case "PROFESSIONAL EXPERIENCE":
-        currentSection = sections.experience;
-        break;
-      case "EDUCATION":
-        currentSection = sections.education;
-        break;
-      default:
-        currentSection.push(paragraph);
+  for (const match of runXml.matchAll(runTextPattern)) {
+    if (match[1] !== undefined) {
+      text += decodeXmlEntities(match[1]);
+    } else if (match[0].startsWith("<w:tab")) {
+      text += "\t";
+    } else {
+      text += "\n";
     }
   }
 
-  return sections;
+  return text;
 }
 
-/** Groups DOCX section lines into headings and dash-prefixed bullets. */
-function parseResumeEntries(lines: ReadonlyArray<string>): ResumeEntry[] {
-  const entries: Array<{ heading: string; bullets: string[] }> = [];
+/** Reads a Word run toggle such as `<w:b/>`; `<w:b w:val="0"/>` switches it off. */
+function readRunToggle(runXml: string, pattern: RegExp): boolean {
+  const runPropertiesXml = /<w:rPr>([\s\S]*?)<\/w:rPr>/.exec(runXml)?.[1];
 
-  for (const line of lines) {
-    const lastEntry = entries.at(-1);
+  if (runPropertiesXml === undefined) return false;
 
-    if (line.startsWith("- ") && lastEntry) {
-      lastEntry.bullets.push(line.slice(2).trim());
+  const match = pattern.exec(runPropertiesXml);
+
+  if (match === null) return false;
+
+  const value = /\bw:val="([^"]+)"/.exec(match[0])?.[1];
+
+  return value === undefined || !["0", "false", "off"].includes(value.toLowerCase());
+}
+
+/** Merges neighbouring runs that share formatting so emphasis markers stay readable. */
+function mergeInlineSegments(segments: ReadonlyArray<InlineSegment>): InlineSegment[] {
+  const merged: InlineSegment[] = [];
+
+  for (const segment of segments) {
+    if (segment.text === "") continue;
+
+    const previous = merged.at(-1);
+
+    if (
+      previous !== undefined &&
+      previous.bold === segment.bold &&
+      previous.italic === segment.italic &&
+      previous.href === segment.href
+    ) {
+      merged.splice(-1, 1, { ...previous, text: previous.text + segment.text });
+
       continue;
     }
 
-    entries.push({ heading: line, bullets: [] });
+    merged.push(segment);
+  }
+
+  return merged;
+}
+
+/** Reads a paragraph's runs into formatted segments, resolving hyperlink relationships. */
+function readInlineSegments(
+  paragraphXml: string,
+  hyperlinkTargets: ReadonlyMap<string, string>,
+): ReadonlyArray<InlineSegment> {
+  const segments: InlineSegment[] = [];
+
+  for (const tokenMatch of paragraphXml.matchAll(inlineBlockPattern)) {
+    const [tokenText, hyperlinkAttributes, hyperlinkXml, runXml] = tokenMatch;
+
+    if (hyperlinkAttributes !== undefined) {
+      const relationshipId = /\br:id="([^"]+)"/.exec(hyperlinkAttributes)?.[1];
+      const target = relationshipId ? hyperlinkTargets.get(relationshipId) : undefined;
+
+      for (const segment of readInlineSegments(hyperlinkXml ?? "", hyperlinkTargets)) {
+        segments.push({ ...segment, href: segment.href ?? target ?? null });
+      }
+
+      continue;
+    }
+
+    if (runXml !== undefined) {
+      segments.push({
+        text: readRunText(runXml),
+        bold: readRunToggle(runXml, runTogglePatterns.bold),
+        italic: readRunToggle(runXml, runTogglePatterns.italic),
+        href: null,
+      });
+
+      continue;
+    }
+
+    segments.push({
+      text: tokenText.startsWith("<w:tab") ? "\t" : "\n",
+      bold: false,
+      italic: false,
+      href: null,
+    });
+  }
+
+  return mergeInlineSegments(segments);
+}
+
+/** Wraps emphasis markers around the text, leaving surrounding whitespace outside them. */
+function wrapEmphasis(text: string, marker: string): string {
+  const leadingWhitespace = /^\s*/.exec(text)?.[0] ?? "";
+  const trailingWhitespace = /\s*$/.exec(text)?.[0] ?? "";
+  const core = text.slice(leadingWhitespace.length, text.length - trailingWhitespace.length);
+
+  return core === "" ? text : `${leadingWhitespace}${marker}${core}${marker}${trailingWhitespace}`;
+}
+
+function serializeInlineSegment(segment: InlineSegment): string {
+  const text = segment.href === null ? segment.text : `[${segment.text}](${segment.href})`;
+
+  if (segment.bold && segment.italic) return wrapEmphasis(text, "***");
+
+  if (segment.bold) return wrapEmphasis(text, "**");
+
+  if (segment.italic) return wrapEmphasis(text, "*");
+
+  return text;
+}
+
+/** A paragraph counts as a sub-line when every visible run is italic. */
+function isItalicParagraph(segments: ReadonlyArray<InlineSegment>): boolean {
+  const visibleSegments = segments.filter((segment) => segment.text.trim() !== "");
+
+  return visibleSegments.length > 0 && visibleSegments.every((segment) => segment.italic);
+}
+
+/** Reads DOCX paragraphs, preserving line breaks, links, emphasis, and list bullets. */
+function readResumeLines(
+  documentXml: string,
+  hyperlinkTargets: ReadonlyMap<string, string>,
+): ResumeLine[] {
+  const lines: ResumeLine[] = [];
+
+  for (const paragraphMatch of documentXml.matchAll(paragraphPattern)) {
+    const paragraphXml = paragraphMatch[1] ?? "";
+    const isBullet = bulletPattern.test(paragraphXml);
+    const segments = readInlineSegments(paragraphXml, hyperlinkTargets);
+    const isItalic = isItalicParagraph(segments);
+    const paragraphText = segments.map(serializeInlineSegment).join("");
+
+    for (const line of paragraphText.split("\n")) {
+      const trimmedLine = line.trim();
+
+      if (trimmedLine) lines.push({ text: trimmedLine, isBullet, isItalic });
+    }
+  }
+
+  return lines;
+}
+
+/** Reads the first row of the resume's header table, one entry per cell. */
+function readResumeHeaderCells(
+  documentXml: string,
+  hyperlinkTargets: ReadonlyMap<string, string>,
+): ReadonlyArray<ReadonlyArray<ResumeLine>> {
+  const tableXml = headerTablePattern.exec(documentXml)?.[0];
+
+  if (tableXml === undefined) return [];
+
+  const rowPattern = /<w:tr(?:\s[^>]*)?>([\s\S]*?)<\/w:tr>/;
+  const cellPattern = /<w:tc(?:\s[^>]*)?>([\s\S]*?)<\/w:tc>/g;
+  const firstRowXml = rowPattern.exec(tableXml)?.[1];
+
+  if (firstRowXml === undefined) return [];
+
+  const cells: ResumeLine[][] = [];
+
+  for (const cellMatch of firstRowXml.matchAll(cellPattern)) {
+    cells.push(readResumeLines(cellMatch[1] ?? "", hyperlinkTargets));
+  }
+
+  return cells;
+}
+
+/** A header line is contact information when it carries an address, phone number, or handle. */
+function isContactInformationLine(text: string): boolean {
+  const plainText = stripInlineMarkup(text);
+
+  return /[@\d]/.test(plainText) || plainText.includes(".") || plainText.includes("/");
+}
+
+/**
+ * Splits the header into a name, optional headline, and contact lines. A header table keeps one
+ * contact line per cell; a plain header falls back to the first two paragraphs before the first
+ * section heading.
+ */
+function readResumeHeader(
+  headerCells: ReadonlyArray<ReadonlyArray<ResumeLine>>,
+  leadingLines: ReadonlyArray<ResumeLine>,
+): ResumeHeader {
+  if (headerCells.length === 0) {
+    const [name = "", headline = "", ...contactLines] = leadingLines.map((line) => line.text);
+
+    return { name, headline, contactLineTexts: contactLines };
+  }
+
+  const nameCell = headerCells.find((cell) =>
+    cell.every((line) => !isContactInformationLine(line.text)),
+  );
+
+  const contactLineTexts: string[] = [];
+
+  for (const cell of headerCells) {
+    if (cell === nameCell) continue;
+
+    const contactLineText = cell.map((line) => line.text).join(" | ");
+
+    if (contactLineText) contactLineTexts.push(contactLineText);
+  }
+
+  return {
+    name: nameCell?.[0]?.text ?? headerCells[0]?.[0]?.text ?? "",
+    headline: nameCell?.[1]?.text ?? "",
+    contactLineTexts,
+  };
+}
+
+/** Splits the body into the paragraphs above the first heading and one group per heading. */
+function splitResumeSections(lines: ReadonlyArray<ResumeLine>): ResumeBodySplit {
+  const leadingLines: ResumeLine[] = [];
+  const groups: Array<{ title: string; lines: ResumeLine[] }> = [];
+  let currentLines: ResumeLine[] | null = null;
+
+  for (const line of lines) {
+    const plainText = line.isBullet ? "" : stripInlineMarkup(line.text);
+
+    if (plainText !== "" && resumeSectionHeadings.has(plainText.toUpperCase())) {
+      currentLines = [];
+
+      groups.push({ title: plainText, lines: currentLines });
+
+      continue;
+    }
+
+    if (currentLines === null) {
+      leadingLines.push(line);
+    } else {
+      currentLines.push(line);
+    }
+  }
+
+  return { leadingLines, groups };
+}
+
+/** Groups a section's lines into entries: a paragraph opens one, bullets fill the last. */
+function buildResumeEntries(lines: ReadonlyArray<ResumeLine>): ResumeEntry[] {
+  const entries: MutableResumeEntry[] = [];
+
+  for (const line of lines) {
+    const currentEntry = entries.at(-1);
+
+    if (line.isBullet) {
+      if (currentEntry === undefined) {
+        entries.push({ heading: "", notes: [], bullets: [line.text] });
+      } else {
+        currentEntry.bullets.push(line.text);
+      }
+
+      continue;
+    }
+
+    if (currentEntry !== undefined && line.isItalic && currentEntry.bullets.length === 0) {
+      currentEntry.notes.push(line.text);
+
+      continue;
+    }
+
+    entries.push({ heading: line.text, notes: [], bullets: [] });
   }
 
   return entries;
+}
+
+function buildResumeSections(groups: ReadonlyArray<ResumeSectionLines>): ResumeSection[] {
+  const sections: ResumeSection[] = [];
+
+  for (const group of groups) {
+    const entries = buildResumeEntries(group.lines);
+
+    if (entries.length > 0) sections.push({ title: group.title, entries });
+  }
+
+  return sections;
 }
 
 /** Converts one contact fragment into its visible text and optional web or mail link. */
@@ -231,39 +475,34 @@ function parseResumeContactPart(part: string): ContactPart {
   return { text: part, href: resolveContactHref(part) };
 }
 
-/** Parses the canonical DOCX content into the resume's current section order. */
-function parseResumeDocument(paragraphs: ReadonlyArray<string>): ResumeData {
-  const sections = splitResumeSections(paragraphs);
-  const [name = "", headline = "", ...contactParagraphs] = sections.header;
+/** Parses the canonical DOCX into the resume's header and its own sections. */
+function parseResumeDocument(
+  documentXml: string,
+  hyperlinkTargets: ReadonlyMap<string, string>,
+): ResumeDocument {
+  const headerCells = readResumeHeaderCells(documentXml, hyperlinkTargets);
+  const bodyLines = readResumeLines(documentXml.replace(headerTablePattern, ""), hyperlinkTargets);
+  const { leadingLines, groups } = splitResumeSections(bodyLines);
+  const header = readResumeHeader(headerCells, leadingLines);
+  const sections = buildResumeSections(groups);
 
-  const additionalProjectsLine = sections.projects.find((line) =>
-    line.toLowerCase().startsWith("additional projects:"),
-  );
+  // With a header table the paragraphs above the first heading are the resume's own summary.
+  if (headerCells.length > 0) {
+    const leadingEntries = buildResumeEntries(leadingLines);
 
-  const projectLines = sections.projects.filter((line) => line !== additionalProjectsLine);
-  const skillLines = sections.skills.map((line) => line.replace(/^- /, ""));
+    if (leadingEntries.length > 0) sections.unshift({ title: "", entries: leadingEntries });
+  }
 
   return {
-    name,
-    headline,
-    contactLines: contactParagraphs.map((line) =>
+    name: header.name,
+    headline: header.headline,
+    contactLines: header.contactLineTexts.map((line) =>
       line
         .split("|")
         .map((part) => parseResumeContactPart(part.trim()))
-        .filter((part) => part.text),
+        .filter((part) => part.text !== ""),
     ),
-    summary: sections.summary.join(" "),
-    skills: skillLines.map((line) => {
-      const separatorIndex = line.indexOf(": ");
-
-      return separatorIndex === -1
-        ? { label: line, value: "" }
-        : { label: line.slice(0, separatorIndex), value: line.slice(separatorIndex + 2) };
-    }),
-    projects: parseResumeEntries(projectLines),
-    additionalProjects: additionalProjectsLine?.replace(/^Additional projects:\s*/i, "") ?? "",
-    experience: parseResumeEntries(sections.experience),
-    education: sections.education.join(" "),
+    sections,
   };
 }
 
@@ -281,98 +520,109 @@ function resolveContactHref(text: string): string | null {
   return null;
 }
 
-function stripMarkdownLinks(value: string): string {
-  return value.replace(markdownLinkPattern, "$1");
+/** Removes inline markup so plain-text output, headings, and comparisons read cleanly. */
+function stripInlineMarkup(value: string): string {
+  return value.replace(markdownLinkPattern, "$1").replaceAll("*", "");
 }
 
-function renderResumeText(resume: ResumeData): string {
-  const lines: string[] = [resume.name, resume.headline];
+/** Removes emphasis but keeps links, so headings never fake their own weight. */
+function stripEmphasis(value: string): string {
+  return value.replaceAll("*", "");
+}
+
+function formatContactPartMarkdown(part: ContactPart): string {
+  return part.href === null ? part.text : `[${part.text}](${part.href})`;
+}
+
+function renderResumeText(resume: ResumeDocument): string {
+  const blocks: string[][] = [];
+  const headerLines = [stripInlineMarkup(resume.name)];
+
+  if (resume.headline) headerLines.push(stripInlineMarkup(resume.headline));
 
   for (const contactLine of resume.contactLines) {
-    lines.push(contactLine.map((part) => part.text).join(" | "));
+    headerLines.push(contactLine.map((part) => stripInlineMarkup(part.text)).join(" | "));
   }
 
-  lines.push("", "SUMMARY", resume.summary, "", "SKILLS");
-  lines.push(...resume.skills.map((skill) => `${skill.label}: ${stripMarkdownLinks(skill.value)}`));
-  lines.push("", "PROJECTS");
+  blocks.push(headerLines);
 
-  for (const project of resume.projects) {
-    lines.push(stripMarkdownLinks(project.heading));
-    lines.push(...project.bullets.map((bullet) => `- ${stripMarkdownLinks(bullet)}`));
+  for (const section of resume.sections) {
+    const sectionLines: string[] = [];
+
+    if (section.title) sectionLines.push(stripInlineMarkup(section.title).toUpperCase());
+
+    for (const entry of section.entries) {
+      if (entry.heading) sectionLines.push(stripInlineMarkup(entry.heading));
+
+      for (const note of entry.notes) sectionLines.push(stripInlineMarkup(note));
+
+      sectionLines.push(...entry.bullets.map((bullet) => `- ${stripInlineMarkup(bullet)}`));
+    }
+
+    blocks.push(sectionLines);
   }
 
-  if (resume.additionalProjects) {
-    lines.push(`Additional projects: ${stripMarkdownLinks(resume.additionalProjects)}`);
-  }
-
-  lines.push("", "EXPERIENCE");
-
-  for (const role of resume.experience) {
-    lines.push(stripMarkdownLinks(role.heading));
-    lines.push(...role.bullets.map((bullet) => `- ${stripMarkdownLinks(bullet)}`));
-  }
-
-  lines.push("", "EDUCATION", stripMarkdownLinks(resume.education));
-
-  return `${lines.join("\n")}\n`;
+  return `${blocks.map((block) => block.join("\n")).join("\n\n")}\n`;
 }
 
-function renderResumeMarkdown(resume: ResumeData): string {
-  const lines: string[] = [`# ${resume.name}`, "", `## ${resume.headline}`, ""];
+function renderResumeMarkdown(resume: ResumeDocument): string {
+  const lines: string[] = [`# ${stripInlineMarkup(resume.name)}`];
+
+  if (resume.headline) lines.push("", `## ${resume.headline}`);
+
+  lines.push("");
 
   for (const contactLine of resume.contactLines) {
-    lines.push(
-      contactLine
-        .map((part) => (part.href ? `[${part.text}](${part.href})` : part.text))
-        .join(" | "),
-    );
+    lines.push(contactLine.map(formatContactPartMarkdown).join(" | "));
   }
 
-  lines.push("", "## Summary", "", resume.summary, "", "## Skills", "");
-  lines.push(...resume.skills.map((skill) => `- **${skill.label}:** ${skill.value}`));
-  lines.push("", "## Projects");
+  for (const section of resume.sections) {
+    lines.push("", section.title ? `## ${stripInlineMarkup(section.title)}` : "");
 
-  for (const project of resume.projects) {
-    lines.push("", `### ${project.heading}`, "");
-    lines.push(...project.bullets.map((bullet) => `- ${bullet}`));
+    for (const entry of section.entries) {
+      const hasEntryLines = entry.notes.length > 0 || entry.bullets.length > 0;
+
+      if (entry.heading) {
+        lines.push("", hasEntryLines ? `### ${stripEmphasis(entry.heading)}` : entry.heading);
+      }
+
+      lines.push(...entry.notes);
+
+      if (entry.bullets.length > 0) lines.push("", ...entry.bullets.map((bullet) => `- ${bullet}`));
+    }
   }
-
-  if (resume.additionalProjects) {
-    lines.push("", `**Additional projects:** ${resume.additionalProjects}`);
-  }
-
-  lines.push("", "## Experience");
-
-  for (const role of resume.experience) {
-    lines.push("", `### ${role.heading}`, "");
-    lines.push(...role.bullets.map((bullet) => `- ${bullet}`));
-  }
-
-  lines.push("", "## Education", "", formatResumeEducationMarkdown(resume.education));
 
   return `${lines.join("\n")}\n`;
-}
-
-function formatResumeEducationMarkdown(education: string): string {
-  const [degree = "", ...details] = education.split(" | ");
-
-  return details.length > 0 ? `**${degree}** | ${details.join(" | ")}` : `**${degree}**`;
 }
 
 function renderInlineResumeHtml(value: string): string {
   let html = "";
-  let previousEnd = 0;
+  let remaining = value;
 
-  for (const match of value.matchAll(markdownLinkPattern)) {
-    const matchIndex = match.index ?? 0;
-    const label = match[1] ?? "";
-    const href = match[2] ?? "";
-    html += escapeHtml(value.slice(previousEnd, matchIndex));
-    html += `<a href="${escapeHtml(href)}">${escapeHtml(label)}</a>`;
-    previousEnd = matchIndex + match[0].length;
+  for (;;) {
+    const match = inlineMarkupPattern.exec(remaining);
+
+    if (match === null) {
+      return html + escapeHtml(remaining);
+    }
+
+    const matchIndex = match.index;
+    html += escapeHtml(remaining.slice(0, matchIndex));
+
+    const [, linkLabel, linkHref, boldItalic, bold, italic] = match;
+
+    if (linkLabel !== undefined && linkHref !== undefined) {
+      html += `<a href="${escapeHtml(linkHref)}">${renderInlineResumeHtml(linkLabel)}</a>`;
+    } else if (boldItalic !== undefined) {
+      html += `<strong><em>${renderInlineResumeHtml(boldItalic)}</em></strong>`;
+    } else if (bold !== undefined) {
+      html += `<strong>${renderInlineResumeHtml(bold)}</strong>`;
+    } else if (italic !== undefined) {
+      html += `<em>${renderInlineResumeHtml(italic)}</em>`;
+    }
+
+    remaining = remaining.slice(matchIndex + match[0].length);
   }
-
-  return html + escapeHtml(value.slice(previousEnd));
 }
 
 function escapeHtml(value: string): string {
@@ -415,84 +665,75 @@ const resumeHtmlStyle = `
   a { color: inherit; text-decoration: none; }
   code { white-space: nowrap; }
   strong { color: #111; }
+  em { color: #444; }
   hr { border: 0; border-top: 0.8pt solid #0d2b57; margin: 10pt 0; }
 `;
 
 /** Renders the complete resume HTML in the same compact navy-and-Arial layout as the PDF. */
-function renderResumeHtml(resume: ResumeData): string {
+function renderResumeHtml(resume: ResumeDocument): string {
   const lines: string[] = [
     "<!DOCTYPE html>",
     '<html lang="en">',
     "<head>",
     '  <meta charset="utf-8" />',
-    `  <title>${escapeHtml(resume.name)} Resume</title>`,
+    `  <title>${escapeHtml(stripInlineMarkup(resume.name))} Resume</title>`,
     "  <style>",
     resumeHtmlStyle.trimEnd(),
     "  </style>",
     "</head>",
     '<body class="resume">',
-    `<h1>${escapeHtml(resume.name)}</h1>`,
-    `<h2>${renderInlineResumeHtml(resume.headline)}</h2>`,
-    `<p>${resume.contactLines
-      .map((line) =>
-        line
-          .map((part) =>
-            part.href
-              ? `<a href="${escapeHtml(part.href)}">${escapeHtml(part.text)}</a>`
-              : escapeHtml(part.text),
-          )
-          .join(" | "),
-      )
-      .join("<br />\n")}</p>`,
-    "<h2>Summary</h2>",
-    `<p>${renderInlineResumeHtml(resume.summary)}</p>`,
-    "<h2>Skills</h2>",
-    "<ul>",
-    ...resume.skills.map(
-      (skill) =>
-        `<li><strong>${escapeHtml(skill.label)}:</strong> ${renderInlineResumeHtml(skill.value)}</li>`,
-    ),
-    "</ul>",
-    "<h2>Projects</h2>",
+    `<h1>${escapeHtml(stripInlineMarkup(resume.name))}</h1>`,
   ];
 
-  for (const project of resume.projects) {
-    lines.push(`<h3>${renderInlineResumeHtml(project.heading)}</h3>`, "<ul>");
-    lines.push(...project.bullets.map((bullet) => `<li>${renderInlineResumeHtml(bullet)}</li>`));
-    lines.push("</ul>");
+  if (resume.headline) {
+    lines.push(`<h2>${renderInlineResumeHtml(resume.headline)}</h2>`);
   }
 
-  if (resume.additionalProjects) {
+  if (resume.contactLines.length > 0) {
     lines.push(
-      `<p><strong>Additional projects:</strong> ${renderInlineResumeHtml(resume.additionalProjects)}</p>`,
+      `<p>${resume.contactLines
+        .map((contactLine) =>
+          contactLine
+            .map((part) =>
+              part.href === null
+                ? escapeHtml(part.text)
+                : `<a href="${escapeHtml(part.href)}">${escapeHtml(part.text)}</a>`,
+            )
+            .join(" | "),
+        )
+        .join("<br />\n")}</p>`,
     );
   }
 
-  lines.push("<h2>Experience</h2>");
+  for (const section of resume.sections) {
+    if (section.title) lines.push(`<h2>${renderInlineResumeHtml(section.title)}</h2>`);
 
-  for (const role of resume.experience) {
-    lines.push(`<h3>${renderInlineResumeHtml(role.heading)}</h3>`, "<ul>");
-    lines.push(...role.bullets.map((bullet) => `<li>${renderInlineResumeHtml(bullet)}</li>`));
-    lines.push("</ul>");
+    for (const entry of section.entries) {
+      const hasEntryLines = entry.notes.length > 0 || entry.bullets.length > 0;
+
+      if (entry.heading) {
+        const entryHeading = renderInlineResumeHtml(stripEmphasis(entry.heading));
+
+        lines.push(hasEntryLines ? `<h3>${entryHeading}</h3>` : `<p>${entryHeading}</p>`);
+      }
+
+      lines.push(
+        ...entry.notes.map((note) => `<p class="entry-note">${renderInlineResumeHtml(note)}</p>`),
+      );
+
+      if (entry.bullets.length > 0) {
+        lines.push(
+          "<ul>",
+          ...entry.bullets.map((bullet) => `<li>${renderInlineResumeHtml(bullet)}</li>`),
+          "</ul>",
+        );
+      }
+    }
   }
 
-  lines.push(
-    "<h2>Education</h2>",
-    `<p>${renderResumeEducationHtml(resume.education)}</p>`,
-    "</body>",
-    "</html>",
-  );
+  lines.push("</body>", "</html>", "");
 
-  return `${lines.join("\n")}\n`;
-}
-
-function renderResumeEducationHtml(education: string): string {
-  const [degree = "", ...details] = education.split(" | ");
-  const renderedDegree = `<strong>${escapeHtml(degree)}</strong>`;
-
-  return details.length > 0
-    ? `${renderedDegree} | ${details.map(escapeHtml).join(" | ")}`
-    : renderedDegree;
+  return lines.join("\n");
 }
 
 async function formatResumeGeneratedFile(fileName: string, source: string): Promise<string> {
@@ -535,8 +776,7 @@ async function main(): Promise<void> {
   }
 
   const hyperlinkTargets = readResumeHyperlinkTargets(strFromU8(relationshipsXml));
-  const paragraphs = readResumeDocxParagraphs(strFromU8(documentXml), hyperlinkTargets);
-  const resume = parseResumeDocument(paragraphs);
+  const resume = parseResumeDocument(strFromU8(documentXml), hyperlinkTargets);
   const isCheckMode = process.argv.includes("--check");
 
   const generatedFiles: ReadonlyArray<RenderedResumeFile> = [
