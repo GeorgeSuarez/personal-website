@@ -163,6 +163,18 @@ body {
   }
 }
 
+.hero-bg {
+  position: relative;
+  z-index: 1;
+}
+
+.particle-field {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
 .hero-title {
   inline-size: 100%;
   max-inline-size: 100%;
@@ -684,6 +696,10 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .particle-field {
+    display: none;
+  }
+
   .project-card:hover {
     transform: none;
   }
