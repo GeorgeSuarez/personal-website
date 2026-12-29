@@ -124,6 +124,16 @@
   --clr-magenta: #ef476f;
 }
 
+[data-theme="tokyo-storm"] {
+  --clr-bg: #24283b;
+  --clr-surface: #292e42;
+  --clr-fg: #c0caf5;
+  --clr-muted: #737aa2;
+  --clr-cyan: #7aa2f7;
+  --clr-yellow: #e0af68;
+  --clr-magenta: #bb9af7;
+}
+
 body {
   background-color: var(--clr-bg);
   color: var(--clr-fg);
@@ -289,16 +299,12 @@ body {
 .animate-card-in {
   display: flex;
   opacity: 0;
-  transform: translateY(16px);
-  transition:
-    opacity 360ms ease-out,
-    transform 420ms var(--ease-out);
-  will-change: opacity, transform;
+  transition: opacity 360ms ease-out;
+  will-change: opacity;
 }
 
 .animate-card-in.is-in-view {
   opacity: 1;
-  transform: translateY(0);
 }
 
 .project-grid > .animate-card-in.is-in-view:nth-child(even) {
@@ -752,7 +758,6 @@ body {
 
   .animate-card-in {
     opacity: 1;
-    transform: none;
     transition: none;
   }
 

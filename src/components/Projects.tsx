@@ -114,7 +114,7 @@ export default function Projects() {
           }
         }
       },
-      { rootMargin: "0px 0px -6% 0px", threshold: 0.12 },
+      { rootMargin: "0px 0px -6% 0px", threshold: 0.02 },
     );
 
     for (const card of cards) {

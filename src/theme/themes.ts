@@ -5,6 +5,7 @@ export const THEMES = [
   { id: "achievement", label: "Achievement", accent: "#4a9eff" },
   { id: "ledger", label: "Ledger", accent: "#059669" },
   { id: "merch", label: "Merch", accent: "#ff6b35" },
+  { id: "tokyo-storm", label: "Tokyo Night Storm", accent: "#7aa2f7" },
 ] as const;
 
 export type Theme = (typeof THEMES)[number]["id"];
