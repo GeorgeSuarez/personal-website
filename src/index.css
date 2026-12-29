@@ -143,17 +143,6 @@ body {
   text-shadow: 0 0 20px color-mix(in oklch, var(--clr-yellow) 30%, transparent);
 }
 
-@keyframes card-in {
-  from {
-    opacity: 0;
-    transform: translateY(16px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
 @keyframes overlay-in {
   from {
     opacity: 0;
@@ -190,6 +179,56 @@ body {
   line-height: 1.25;
   letter-spacing: clamp(0.09em, calc(0.06em + 0.6vw), 0.24em);
   text-wrap: balance;
+}
+
+.projects-heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem 1rem;
+}
+
+.projects-heading__title {
+  display: inline-flex;
+  align-items: baseline;
+  margin: 0;
+  color: color-mix(in oklch, var(--clr-cyan) 72%, var(--clr-fg) 28%);
+  font-size: clamp(1.5rem, 1.15rem + 1vw, 2rem);
+  font-weight: 800;
+  letter-spacing: clamp(0.06em, 0.04em + 0.15vw, 0.1em);
+  line-height: 1.1;
+  text-shadow: 0 0 16px color-mix(in oklch, var(--clr-cyan) 22%, transparent);
+  text-transform: uppercase;
+}
+
+.projects-heading__prompt {
+  margin-inline-end: 0.12em;
+  color: var(--clr-yellow);
+  font-family: "Share Tech Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.88em;
+  letter-spacing: -0.02em;
+  text-shadow: 0 0 14px color-mix(in oklch, var(--clr-yellow) 25%, transparent);
+}
+
+.projects-heading__rule {
+  flex: 1 1 2rem;
+  min-inline-size: 1rem;
+  block-size: 1px;
+  background: linear-gradient(
+    to right,
+    color-mix(in oklch, var(--clr-cyan) 70%, transparent),
+    color-mix(in oklch, var(--clr-cyan) 18%, transparent),
+    transparent
+  );
+}
+
+.projects-heading__rule--start {
+  background: linear-gradient(
+    to left,
+    color-mix(in oklch, var(--clr-cyan) 70%, transparent),
+    color-mix(in oklch, var(--clr-cyan) 18%, transparent),
+    transparent
+  );
 }
 
 .menu-label {
@@ -249,6 +288,21 @@ body {
 
 .animate-card-in {
   display: flex;
+  opacity: 0;
+  transform: translateY(16px);
+  transition:
+    opacity 360ms ease-out,
+    transform 420ms var(--ease-out);
+  will-change: opacity, transform;
+}
+
+.animate-card-in.is-in-view {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.project-grid > .animate-card-in.is-in-view:nth-child(even) {
+  transition-delay: 65ms;
 }
 
 .project-card {
@@ -607,10 +661,6 @@ body {
     scroll-behavior: smooth;
   }
 
-  .animate-card-in {
-    animation: card-in 450ms ease-out both;
-  }
-
   .theme-menu {
     animation: overlay-in 160ms ease-out both;
   }
@@ -698,6 +748,12 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .particle-field {
     display: none;
+  }
+
+  .animate-card-in {
+    opacity: 1;
+    transform: none;
+    transition: none;
   }
 
   .project-card:hover {

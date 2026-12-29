@@ -405,11 +405,18 @@ export default function Hero() {
       </div>
 
       <section id="projects" className="px-6 sm:px-10 md:px-12 pb-20 max-w-6xl mx-auto">
-        <div className="flex items-center gap-3 mb-8 mt-4">
-          <span className="text-cyan text-sm font-bold tracking-[0.25em] uppercase">
-            ~/projects
-          </span>
-          <span className="h-px flex-1 bg-cyan/30" />
+        <div className="projects-heading mb-9 mt-6">
+          <span
+            className="projects-heading__rule projects-heading__rule--start"
+            aria-hidden="true"
+          />
+          <h2 className="projects-heading__title">
+            <span className="projects-heading__prompt" aria-hidden="true">
+              ~/
+            </span>
+            projects
+          </h2>
+          <span className="projects-heading__rule" aria-hidden="true" />
         </div>
         <Projects />
         <div className="mt-12 flex justify-center">

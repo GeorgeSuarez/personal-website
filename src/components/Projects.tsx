@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { PROJECTS, iconFor, type Project } from "../data/projects";
 import { useTheme } from "../theme/useTheme";
 
@@ -86,8 +87,45 @@ function ProjectCard({ project }: { project: Project }) {
 }
 
 export default function Projects() {
+  const gridRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const grid = gridRef.current;
+
+    if (grid === null) return;
+
+    const cards = Array.from(grid.querySelectorAll<HTMLElement>(".animate-card-in"));
+
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      for (const card of cards) {
+        card.classList.add("is-in-view");
+      }
+
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-in-view");
+          } else {
+            entry.target.classList.remove("is-in-view");
+          }
+        }
+      },
+      { rootMargin: "0px 0px -6% 0px", threshold: 0.12 },
+    );
+
+    for (const card of cards) {
+      observer.observe(card);
+    }
+
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <div className="text-start">
+    <div className="text-start" ref={gridRef}>
       <div className="project-grid">
         {PROJECTS.map((project) => (
           <div key={project.title} className="animate-card-in">
