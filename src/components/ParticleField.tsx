@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useCallback } from "react";
 
 type Particle = {
   x: number;
@@ -68,11 +68,7 @@ function createParticles(width: number, height: number, count: number): Particle
 }
 
 export default function ParticleField() {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-
+  const attachCanvas = useCallback((canvas: HTMLCanvasElement | null) => {
     if (canvas === null) return;
 
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -345,5 +341,5 @@ export default function ParticleField() {
     };
   }, []);
 
-  return <canvas ref={canvasRef} className="particle-field" aria-hidden="true" />;
+  return <canvas ref={attachCanvas} className="particle-field" aria-hidden="true" />;
 }

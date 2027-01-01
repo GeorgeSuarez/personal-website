@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useReducer } from "react";
 import Projects from "./Projects";
 
 type SubmenuId = "resume" | "download";
@@ -117,6 +117,178 @@ function scrollToMenu(): void {
   window.scrollTo({ top: 0 });
 }
 
+type HeroMenuState = {
+  selectedIndex: number;
+  openSubmenuId: SubmenuId | null;
+};
+
+type HeroMenuAction =
+  | { type: "select"; index: number }
+  | { type: "toggleSubmenu"; submenuId: SubmenuId }
+  | { type: "closeSubmenu" };
+
+function heroMenuReducer(state: HeroMenuState, action: HeroMenuAction): HeroMenuState {
+  if (action.type === "select") {
+    const item = menuItems[action.index];
+    const submenuId = item?.kind === "submenu" ? item.submenuId : null;
+
+    return {
+      selectedIndex: action.index,
+      openSubmenuId:
+        submenuId !== null && isSubmenuOpen(submenuId, state.openSubmenuId)
+          ? state.openSubmenuId
+          : null,
+    };
+  }
+
+  if (action.type === "toggleSubmenu") {
+    return {
+      ...state,
+      openSubmenuId:
+        state.openSubmenuId === action.submenuId
+          ? submenus[action.submenuId].parentId
+          : action.submenuId,
+    };
+  }
+
+  return {
+    ...state,
+    openSubmenuId: state.openSubmenuId === null ? null : submenus[state.openSubmenuId].parentId,
+  };
+}
+
+function parseSubmenuId(value: string | undefined): SubmenuId | null {
+  return value === "resume" || value === "download" ? value : null;
+}
+
+function activateMenuItem(index: number, dispatch: (action: HeroMenuAction) => void): void {
+  dispatch({ type: "select", index });
+  const item = menuItems[index];
+
+  if (!item) return;
+
+  if (item.kind === "link") {
+    activateLink(index);
+
+    return;
+  }
+
+  if (item.kind === "submenu") {
+    dispatch({ type: "toggleSubmenu", submenuId: item.submenuId });
+
+    return;
+  }
+
+  document.getElementById("projects")?.scrollIntoView();
+}
+
+function createHeroKeyDownHandler(
+  root: HTMLElement,
+  dispatch: (action: HeroMenuAction) => void,
+): (event: KeyboardEvent) => void {
+  return (event) => {
+    const target = event.target instanceof HTMLElement ? event.target : null;
+    const nav = root.querySelector<HTMLElement>("[data-primary-nav]");
+    const openSubmenuId = parseSubmenuId(nav?.dataset.openSubmenu);
+    const selectedIndex = Number(nav?.dataset.selectedIndex ?? "0");
+
+    if (event.key === "Escape" && openSubmenuId !== null) {
+      event.preventDefault();
+      const closedSubmenuId = openSubmenuId;
+
+      dispatch({ type: "closeSubmenu" });
+      document.getElementById(submenuTriggerId(closedSubmenuId))?.focus();
+
+      return;
+    }
+
+    const submenuPanel = target?.closest<HTMLElement>("[data-submenu-panel]");
+
+    if (submenuPanel) {
+      if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+        const panelItems = Array.from(
+          submenuPanel.querySelectorAll<HTMLElement>("[data-submenu-item]"),
+        ).filter((item) => item.closest("[data-submenu-panel]") === submenuPanel);
+
+        const focusedItem = target?.closest<HTMLElement>("[data-submenu-item]");
+        const focusedItemIndex = focusedItem ? panelItems.indexOf(focusedItem) : -1;
+        const nestedSubmenuId = focusedItem?.dataset.submenuTrigger;
+
+        if (
+          event.key === "ArrowDown" &&
+          nestedSubmenuId !== undefined &&
+          nestedSubmenuId === openSubmenuId
+        ) {
+          event.preventDefault();
+          root
+            .querySelector<HTMLElement>(`#${submenuPanelId(nestedSubmenuId)} [data-submenu-item]`)
+            ?.focus();
+
+          return;
+        }
+
+        if (focusedItemIndex !== -1) {
+          event.preventDefault();
+          const delta = event.key === "ArrowUp" ? -1 : 1;
+          const nextIndex = (focusedItemIndex + delta + panelItems.length) % panelItems.length;
+
+          panelItems[nextIndex]?.focus();
+        }
+      }
+
+      return;
+    }
+
+    if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+      const focusedMenuItem = target?.closest<HTMLElement>("[data-menu-index]");
+      const focusedMenuIndex = focusedMenuItem ? Number(focusedMenuItem.dataset.menuIndex) : -1;
+      const hasFocusedMenuItem = focusedMenuIndex >= 0 && focusedMenuIndex < menuItems.length;
+      const focusedItem = hasFocusedMenuItem ? menuItems[focusedMenuIndex] : undefined;
+      const focusedSubmenuId = focusedItem?.kind === "submenu" ? focusedItem.submenuId : null;
+
+      if (
+        event.key === "ArrowDown" &&
+        focusedSubmenuId !== null &&
+        isSubmenuOpen(focusedSubmenuId, openSubmenuId)
+      ) {
+        event.preventDefault();
+        root
+          .querySelector<HTMLElement>(`#${submenuPanelId(focusedSubmenuId)} [data-submenu-item]`)
+          ?.focus();
+
+        return;
+      }
+
+      event.preventDefault();
+      const delta = event.key === "ArrowUp" ? -1 : 1;
+      const currentIndex = hasFocusedMenuItem ? focusedMenuIndex : selectedIndex;
+      const nextIndex = (currentIndex + delta + menuItems.length) % menuItems.length;
+
+      dispatch({ type: "select", index: nextIndex });
+
+      if (hasFocusedMenuItem) {
+        root.querySelector<HTMLElement>(`[data-menu-index="${nextIndex}"] .menu-label`)?.focus();
+      }
+
+      return;
+    }
+
+    if (event.key === "Enter") {
+      if (target?.closest("button, a")) return;
+      event.preventDefault();
+      activateMenuItem(selectedIndex, dispatch);
+
+      return;
+    }
+
+    const index = Number(event.key) - 1;
+
+    if (!Number.isInteger(index) || index < 0 || index >= menuItems.length) return;
+
+    activateMenuItem(index, dispatch);
+  };
+}
+
 type HeroSubmenuProps = {
   readonly submenuId: SubmenuId;
   readonly openSubmenuId: SubmenuId | null;
@@ -183,153 +355,40 @@ function HeroSubmenu({ submenuId, openSubmenuId, onToggleSubmenu }: HeroSubmenuP
 }
 
 export default function Hero() {
-  const [selectedIndex, setSelectedIndex] = useState(0);
-  const [openSubmenuId, setOpenSubmenuId] = useState<SubmenuId | null>(null);
+  const [menuState, dispatch] = useReducer(heroMenuReducer, {
+    selectedIndex: 0,
+    openSubmenuId: null,
+  });
+
+  const { selectedIndex, openSubmenuId } = menuState;
 
   const toggleSubmenu = useCallback((submenuId: SubmenuId) => {
-    setOpenSubmenuId((openId) => (openId === submenuId ? submenus[submenuId].parentId : submenuId));
+    dispatch({ type: "toggleSubmenu", submenuId });
   }, []);
 
-  /** Move the selection, closing any submenu the newly selected item does not own. */
   const selectIndex = useCallback((index: number) => {
-    setSelectedIndex(index);
-    setOpenSubmenuId((openId) => {
-      const item = menuItems[index];
-      const submenuId = item?.kind === "submenu" ? item.submenuId : null;
-
-      return submenuId !== null && isSubmenuOpen(submenuId, openId) ? openId : null;
-    });
+    dispatch({ type: "select", index });
   }, []);
 
-  const selectItem = useCallback(
-    (index: number) => {
-      selectIndex(index);
-      const item = menuItems[index];
+  const selectItem = useCallback((index: number) => {
+    activateMenuItem(index, dispatch);
+  }, []);
 
-      if (!item) return;
+  const attachHeroRoot = useCallback(
+    (root: HTMLDivElement | null) => {
+      if (root === null) return;
 
-      if (item.kind === "link") {
-        activateLink(index);
+      const handleKeyDown = createHeroKeyDownHandler(root, dispatch);
 
-        return;
-      }
+      window.addEventListener("keydown", handleKeyDown);
 
-      if (item.kind === "submenu") {
-        toggleSubmenu(item.submenuId);
-
-        return;
-      }
-
-      document.getElementById("projects")?.scrollIntoView();
+      return () => window.removeEventListener("keydown", handleKeyDown);
     },
-    [selectIndex, toggleSubmenu],
+    [dispatch],
   );
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target instanceof HTMLElement ? e.target : null;
-
-      if (e.key === "Escape" && openSubmenuId) {
-        e.preventDefault();
-        const closedSubmenuId = openSubmenuId;
-        setOpenSubmenuId(submenus[closedSubmenuId].parentId);
-        document.getElementById(submenuTriggerId(closedSubmenuId))?.focus();
-
-        return;
-      }
-
-      const submenuPanel = target?.closest<HTMLElement>("[data-submenu-panel]");
-
-      if (submenuPanel) {
-        if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-          const panelItems = Array.from(
-            submenuPanel.querySelectorAll<HTMLElement>("[data-submenu-item]"),
-          ).filter((item) => item.closest("[data-submenu-panel]") === submenuPanel);
-
-          const focusedItem = target?.closest<HTMLElement>("[data-submenu-item]");
-          const focusedItemIndex = focusedItem ? panelItems.indexOf(focusedItem) : -1;
-          const nestedSubmenuId = focusedItem?.dataset.submenuTrigger;
-
-          if (e.key === "ArrowDown" && nestedSubmenuId && nestedSubmenuId === openSubmenuId) {
-            e.preventDefault();
-            document
-              .querySelector<HTMLElement>(`#${submenuPanelId(nestedSubmenuId)} [data-submenu-item]`)
-              ?.focus();
-
-            return;
-          }
-
-          if (focusedItemIndex !== -1) {
-            e.preventDefault();
-            const delta = e.key === "ArrowUp" ? -1 : 1;
-            const nextIndex = (focusedItemIndex + delta + panelItems.length) % panelItems.length;
-            panelItems[nextIndex]?.focus();
-          }
-        }
-
-        return;
-      }
-
-      if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-        const focusedMenuItem = target?.closest<HTMLElement>("[data-menu-index]");
-        const focusedMenuIndex = focusedMenuItem ? Number(focusedMenuItem.dataset.menuIndex) : -1;
-        const hasFocusedMenuItem = focusedMenuIndex >= 0 && focusedMenuIndex < menuItems.length;
-        const focusedItem = hasFocusedMenuItem ? menuItems[focusedMenuIndex] : undefined;
-        const focusedSubmenuId = focusedItem?.kind === "submenu" ? focusedItem.submenuId : null;
-
-        if (
-          e.key === "ArrowDown" &&
-          focusedSubmenuId &&
-          isSubmenuOpen(focusedSubmenuId, openSubmenuId)
-        ) {
-          e.preventDefault();
-          document
-            .querySelector<HTMLElement>(`#${submenuPanelId(focusedSubmenuId)} [data-submenu-item]`)
-            ?.focus();
-
-          return;
-        }
-
-        e.preventDefault();
-        const delta = e.key === "ArrowUp" ? -1 : 1;
-
-        const nextIndex = hasFocusedMenuItem
-          ? (focusedMenuIndex + delta + menuItems.length) % menuItems.length
-          : (selectedIndex + delta + menuItems.length) % menuItems.length;
-
-        selectIndex(nextIndex);
-
-        if (hasFocusedMenuItem) {
-          document
-            .querySelector<HTMLElement>(`[data-menu-index="${nextIndex}"] .menu-label`)
-            ?.focus();
-        }
-
-        return;
-      }
-
-      if (e.key === "Enter") {
-        if (target?.closest("button, a")) return;
-        e.preventDefault();
-        selectItem(selectedIndex);
-
-        return;
-      }
-
-      const index = Number(e.key) - 1;
-
-      if (!Number.isInteger(index) || index < 0 || index >= menuItems.length) return;
-
-      selectItem(index);
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [openSubmenuId, selectedIndex, selectIndex, selectItem]);
-
   return (
-    <div className="hero-bg relative">
+    <div className="hero-bg relative" ref={attachHeroRoot}>
       <div className="hero-stage min-h-svh flex flex-col items-center justify-center px-6 sm:px-10 md:px-12">
         <div className="hero-card flex flex-col items-center text-center w-full max-w-4xl px-4 sm:px-24 py-6 sm:py-8">
           <h1 className="hero-title text-yellow font-black uppercase mb-4 sm:mb-6 name-glow">
@@ -340,7 +399,13 @@ export default function Hero() {
             Software Engineer
           </p>
 
-          <nav aria-label="Primary" className="flex flex-col sm:gap-3 items-start w-full">
+          <nav
+            aria-label="Primary"
+            data-primary-nav
+            data-selected-index={selectedIndex}
+            data-open-submenu={openSubmenuId ?? ""}
+            className="flex flex-col sm:gap-3 items-start w-full"
+          >
             {menuItems.map((item, index) => {
               const isSelected = index === selectedIndex;
               const submenuId = item.kind === "submenu" ? item.submenuId : null;

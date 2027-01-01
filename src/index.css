@@ -573,6 +573,34 @@ body {
   border-radius: 50%;
 }
 
+.theme-menu__swatch--cyberpunk {
+  background-color: #00f0ff;
+}
+
+.theme-menu__swatch--forge {
+  background-color: #c85a17;
+}
+
+.theme-menu__swatch--guild {
+  background-color: #c9a84c;
+}
+
+.theme-menu__swatch--achievement {
+  background-color: #4a9eff;
+}
+
+.theme-menu__swatch--ledger {
+  background-color: #059669;
+}
+
+.theme-menu__swatch--merch {
+  background-color: #ff6b35;
+}
+
+.theme-menu__swatch--tokyo-storm {
+  background-color: #7aa2f7;
+}
+
 .theme-menu__check {
   flex: none;
   inline-size: 1em;

@@ -1,4 +1,5 @@
 {
+  "ignore": ["tools/oxlint/anti-slop/**"],
   "rules": {
     "css:unknownAtRules": {
       "disable": ["css:unknownAtRules"]

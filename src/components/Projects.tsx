@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useCallback } from "react";
 import { PROJECTS, iconFor, type Project } from "../data/projects";
 import { useTheme } from "../theme/useTheme";
 
@@ -87,11 +87,7 @@ function ProjectCard({ project }: { project: Project }) {
 }
 
 export default function Projects() {
-  const gridRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const grid = gridRef.current;
-
+  const attachGrid = useCallback((grid: HTMLDivElement | null) => {
     if (grid === null) return;
 
     const cards = Array.from(grid.querySelectorAll<HTMLElement>(".animate-card-in"));
@@ -125,7 +121,7 @@ export default function Projects() {
   }, []);
 
   return (
-    <div className="text-start" ref={gridRef}>
+    <div className="text-start" ref={attachGrid}>
       <div className="project-grid">
         {PROJECTS.map((project) => (
           <div key={project.title} className="animate-card-in">

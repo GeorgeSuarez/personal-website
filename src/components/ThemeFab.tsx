@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useCallback, useRef, useState } from "react";
+import type { KeyboardEvent as ReactKeyboardEvent, Ref } from "react";
 import { THEMES, type Theme } from "../theme/themes";
 import { localStorageFabCollapsedStore } from "../theme/themeStore";
 import { useTheme } from "../theme/useTheme";
@@ -12,7 +12,7 @@ interface ThemeMenuProps {
   readonly activeTheme: Theme;
   readonly onPick: (theme: Theme) => void;
   readonly onDismiss: () => void;
-  readonly menuRef: React.RefObject<HTMLDivElement | null>;
+  readonly menuRef: Ref<HTMLDivElement>;
 }
 
 function ThemeMenu({ activeTheme, onPick, onDismiss, menuRef }: ThemeMenuProps) {
@@ -44,7 +44,7 @@ function ThemeMenu({ activeTheme, onPick, onDismiss, menuRef }: ThemeMenuProps) 
       }
 
       const items = Array.from(
-        menuRef.current?.querySelectorAll<HTMLButtonElement>(optionSelector) ?? [],
+        event.currentTarget.querySelectorAll<HTMLButtonElement>(optionSelector),
       );
 
       if (items.length === 0) return;
@@ -64,7 +64,7 @@ function ThemeMenu({ activeTheme, onPick, onDismiss, menuRef }: ThemeMenuProps) 
 
       items[nextIndex]?.focus();
     },
-    [menuRef, onDismiss],
+    [onDismiss],
   );
 
   return (
@@ -87,8 +87,7 @@ function ThemeMenu({ activeTheme, onPick, onDismiss, menuRef }: ThemeMenuProps) 
           className="theme-menu__option"
         >
           <span
-            className="theme-menu__swatch"
-            style={{ backgroundColor: option.accent }}
+            className={`theme-menu__swatch theme-menu__swatch--${option.id}`}
             aria-hidden="true"
           />
           <span>{option.label}</span>
@@ -118,7 +117,6 @@ export default function ThemeFab() {
   const [collapsed, setCollapsed] = useState(() => localStorageFabCollapsedStore.read());
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
   const activeTheme = THEMES.find((option) => option.id === theme);
 
   const toggleCollapsed = useCallback(() => {
@@ -143,13 +141,10 @@ export default function ThemeFab() {
     [setTheme, dismissMenu],
   );
 
-  useEffect(() => {
-    if (!open) return;
+  const attachMenu = useCallback((menu: HTMLDivElement | null) => {
+    if (menu === null) return;
 
-    const options = Array.from(
-      menuRef.current?.querySelectorAll<HTMLButtonElement>(optionSelector) ?? [],
-    );
-
+    const options = Array.from(menu.querySelectorAll<HTMLButtonElement>(optionSelector));
     const checkedOption = options.find((option) => option.getAttribute("aria-checked") === "true");
     const initialOption = checkedOption ?? options[0];
 
@@ -160,7 +155,7 @@ export default function ThemeFab() {
 
       if (!(target instanceof Node)) return;
 
-      if (menuRef.current?.contains(target) || triggerRef.current?.contains(target)) {
+      if (menu.contains(target) || triggerRef.current?.contains(target)) {
         return;
       }
 
@@ -182,7 +177,7 @@ export default function ThemeFab() {
       document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleEscape);
     };
-  }, [open]);
+  }, []);
 
   if (activeTheme === undefined) return null;
 
@@ -248,7 +243,7 @@ export default function ThemeFab() {
           activeTheme={activeTheme.id}
           onPick={pickTheme}
           onDismiss={dismissMenu}
-          menuRef={menuRef}
+          menuRef={attachMenu}
         />
       )}
     </>

@@ -1,4 +1,4 @@
-import { STORAGE_KEY, type Theme } from "./themes.ts";
+import { DEFAULT_THEME, isTheme, STORAGE_KEY, type Theme } from "./themes.ts";
 
 const FAB_COLLAPSED_KEY = "portfolio-theme-fab-collapsed";
 
@@ -24,6 +24,13 @@ export const localStorageThemeStore: ThemeStore = {
     }
   },
 };
+
+/** Resolves the theme stored on this device, falling back to the default theme. */
+export function readInitialTheme(): Theme {
+  const stored = localStorageThemeStore.read();
+
+  return stored !== null && isTheme(stored) ? stored : DEFAULT_THEME;
+}
 
 /** Remembers whether the theme fab is minimized to just its swatch. */
 export const localStorageFabCollapsedStore = {
