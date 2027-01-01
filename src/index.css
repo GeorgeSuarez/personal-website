@@ -167,6 +167,12 @@ body {
   z-index: 1;
 }
 
+@media (max-height: 600px) {
+  .hero-stage {
+    padding-block-start: calc(4.5rem + env(safe-area-inset-top));
+  }
+}
+
 .particle-field {
   position: fixed;
   inset: 0;

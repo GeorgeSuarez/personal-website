@@ -330,7 +330,7 @@ export default function Hero() {
 
   return (
     <div className="hero-bg relative">
-      <div className="min-h-svh flex flex-col items-center justify-center px-6 sm:px-10 md:px-12">
+      <div className="hero-stage min-h-svh flex flex-col items-center justify-center px-6 sm:px-10 md:px-12">
         <div className="hero-card flex flex-col items-center text-center w-full max-w-4xl px-4 sm:px-24 py-6 sm:py-8">
           <h1 className="hero-title text-yellow font-black uppercase mb-4 sm:mb-6 name-glow">
             George Suarez

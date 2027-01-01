@@ -28,6 +28,20 @@ const MAX_LINK_DISTANCE = 112;
 
 const POINTER_RADIUS = 160;
 
+const MIN_PARTICLE_COUNT = 24;
+
+const MAX_PARTICLE_COUNT = 160;
+
+const PARTICLE_AREA_PER_PARTICLE = 7000;
+
+const PARTICLE_COUNT_HYSTERESIS = 0.15;
+
+function getParticleCount(width: number, height: number): number {
+  const areaCount = Math.round((width * height) / PARTICLE_AREA_PER_PARTICLE);
+
+  return Math.min(MAX_PARTICLE_COUNT, Math.max(MIN_PARTICLE_COUNT, areaCount));
+}
+
 function createParticles(width: number, height: number, count: number): Particle[] {
   const particles: Particle[] = [];
 
@@ -69,6 +83,7 @@ export default function ParticleField() {
 
     let width = 0;
     let height = 0;
+    let dpr = 1;
     let particles: Particle[] = [];
     let sparks: Spark[] = [];
     let mainColor = "#00f0ff";
@@ -86,20 +101,63 @@ export default function ParticleField() {
       thirdColor = styles.getPropertyValue("--clr-magenta").trim() || "#ff0055";
     };
 
-    const setupCanvas = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const resizeParticles = (previousWidth: number, previousHeight: number) => {
+      const scaleX = width / previousWidth;
+      const scaleY = height / previousHeight;
 
-      width = window.innerWidth;
-      height = window.innerHeight;
+      for (const particle of particles) {
+        particle.x *= scaleX;
+        particle.y *= scaleY;
+      }
+
+      for (const spark of sparks) {
+        spark.x *= scaleX;
+        spark.y *= scaleY;
+      }
+
+      const targetCount = getParticleCount(width, height);
+      const countDelta = targetCount - particles.length;
+      const relativeChange = Math.abs(countDelta) / Math.max(1, particles.length);
+
+      if (relativeChange < PARTICLE_COUNT_HYSTERESIS) return;
+
+      if (countDelta > 0) {
+        particles.push(...createParticles(width, height, countDelta));
+      } else {
+        particles.length = targetCount;
+      }
+    };
+
+    const setupCanvas = () => {
+      const nextDpr = Math.min(window.devicePixelRatio || 1, 2);
+      const nextWidth = window.innerWidth;
+      const nextHeight = window.innerHeight;
+
+      if (nextWidth <= 0 || nextHeight <= 0) return;
+
+      if (nextWidth === width && nextHeight === height && nextDpr === dpr) return;
+
+      const previousWidth = width;
+      const previousHeight = height;
+
+      width = nextWidth;
+      height = nextHeight;
+      dpr = nextDpr;
+
       canvas.width = Math.max(1, Math.floor(width * dpr));
       canvas.height = Math.max(1, Math.floor(height * dpr));
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
       context.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = Math.min(160, Math.max(50, Math.round((width * height) / 9000)));
 
-      particles = createParticles(width, height, count);
-      sparks = [];
+      if (previousWidth === 0 || previousHeight === 0) {
+        particles = createParticles(width, height, getParticleCount(width, height));
+        sparks = [];
+
+        return;
+      }
+
+      resizeParticles(previousWidth, previousHeight);
     };
 
     const spawnBurst = (x: number, y: number) => {
